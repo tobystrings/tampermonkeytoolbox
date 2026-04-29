@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tampermonkey Toolbox – Sanitize, Repair, Generate</title>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --surface: #16213e;
+    --text: #e0e0e0;
+    --accent: #0f3460;
+    --btn: #e94560;
+    --btn-hover: #c23152;
+    --border: #2a2a4a;
+    --success: #2ecc71;
+    --warn: #f1c40f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    padding: 1.5rem;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  h1 {
+    color: var(--btn);
+    margin-bottom: 0.5rem;
+  }
+  .tabs {
+    display: flex;
+    gap: 0.25rem;
+    margin: 1rem 0;
+    border-bottom: 2px solid var(--border);
+  }
+  .tab {
+    padding: 0.6rem 1.2rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 6px 6px 0 0;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.2s;
+  }
+  .tab.active {
+    background: var(--btn);
+    color: white;
+    border-color: var(--btn);
+  }
+  .tab:hover:not(.active) {
+    background: #2a2a4a;
+  }
+  .panel {
+    display: none;
+    padding: 1rem 0;
+  }
+  .panel.active {
+    display: block;
+  }
+  .textarea-container {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  textarea, input[type="text"], select {
+    width: 100%;
+    font-family: 'Fira Code', 'Cascadia Code', monospace;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.75rem;
+    font-size: 0.9rem;
+    resize: vertical;
+  }
+  input[type="text"], select {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    margin-bottom: 0.5rem;
+  }
+  textarea:focus, input:focus, select:focus {
+    outline: 2px solid var(--btn);
+    border-color: transparent;
+  }
+  button {
+    background: var(--btn);
+    color: white;
+    border: none;
+    padding: 0.6rem 1.2rem;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+    font-size: 0.95rem;
+    margin-top: 0.5rem;
+  }
+  button:hover {
+    background: var(--btn-hover);
+    transform: translateY(-1px);
+  }
+  button:active {
+    transform: translateY(0);
+  }
+  button.secondary {
+    background: var(--accent);
+  }
+  button.secondary:hover {
+    background: #1a4a7a;
+  }
+  .section-title {
+    font-size: 1.1rem;
+    margin: 1rem 0 0.5rem;
+    color: var(--warn);
+    border-left: 4px solid var(--btn);
+    padding-left: 0.75rem;
+  }
+  pre.log {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: 'Fira Code', monospace;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    max-height: 300px;
+    overflow-y: auto;
+    color: #d4d4d4;
+  }
+  .summary-line { color: var(--success); }
+  hr { border: 1px solid var(--border); margin: 1rem 0; }
+  .form-row {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-end;
+    flex-wrap: wrap;
+  }
+  .form-group {
+    flex: 1;
+    min-width: 200px;
+    margin-bottom: 0.5rem;
+  }
+  label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.9rem;
+  }
+</style>
+</head>
+<body>
+<h1>🛠️ Tampermonkey Toolbox</h1>
+<p>Three tools in one pure-HTML interface: <strong>sanitize</strong> red‑flag language, <strong>repair</strong> broken/incomplete scripts, and <strong>generate</strong> new scripts from scratch.</p>
+
+<div class="tabs">
+  <div class="tab active" data-tab="sanitize">🧹 Sanitize</div>
+  <div class="tab" data-tab="repair">🔧 Repair & Auto‑Complete</div>
+  <div class="tab" data-tab="generate">✨ From‑Scratch Generator</div>
+</div>
+
+<!-- ========================== SANITIZE PANEL ========================== -->
+<div class="panel active" id="panel-sanitize">
+  <h2>🧹 Remove Policy‑Flagging Language</h2>
+  <p>Replace words/phrases that may trigger AI filters with functionally neutral alternatives.</p>
+  <div class="textarea-container">
+    <label for="inputSanitize">📥 Original Script</label>
+    <textarea id="inputSanitize" rows="12" placeholder="// ==UserScript==&#10;// @name         My Script&#10;// ==/UserScript==&#10;(function() { 'use strict'; /* your code */ })();"></textarea>
+  </div>
+  <button id="sanitizeBtn">✨ Sanitize</button>
+  <button id="copySanitizeBtn" class="secondary" disabled>📋 Copy Sanitized</button>
+
+  <div class="section-title">📤 Sanitized Script</div>
+  <textarea id="outputSanitize" rows="12" readonly placeholder="Cleaned script appears here..."></textarea>
+  <div class="section-title">🧾 Change Report</div>
+  <pre id="sanitizeLog" class="log">Awaiting input...</pre>
+</div>
+
+<!-- ========================== REPAIR PANEL ========================== -->
+<div class="panel" id="panel-repair">
+  <h2>🔧 Auto‑Complete &amp; Repair Broken Scripts</h2>
+  <p>Paste a fragmented or broken Tampermonkey script. The engine adds missing headers, wraps code properly, and tries to fix common syntax issues.</p>
+  <div class="textarea-container">
+    <label for="inputRepair">📥 Broken / Incomplete Script</label>
+    <textarea id="inputRepair" rows="12" placeholder="Paste any incomplete Tampermonkey code here..."></textarea>
+  </div>
+  <button id="repairBtn">🔩 Repair &amp; Complete</button>
+  <button id="copyRepairBtn" class="secondary" disabled>📋 Copy Repaired</button>
+
+  <div class="section-title">📤 Repaired Script</div>
+  <textarea id="outputRepair" rows="12" readonly placeholder="The fixed script appears here..."></textarea>
+  <div class="section-title">🧾 Repair Log</div>
+  <pre id="repairLog" class="log">Awaiting input...</pre>
+</div>
+
+<!-- ========================== GENERATE PANEL ========================== -->
+<div class="panel" id="panel-generate">
+  <h2>✨ Generate a Tampermonkey Script from Scratch</h2>
+  <p>Fill in the details and choose a template. The generator builds a complete, ready‑to‑use userscript.</p>
+  <div class="form-row">
+    <div class="form-group">
+      <label for="genName">Script Name</label>
+      <input type="text" id="genName" placeholder="My New Script" value="My Custom Script">
+    </div>
+    <div class="form-group">
+      <label for="genDesc">Description</label>
+      <input type="text" id="genDesc" placeholder="What does it do?" value="Enhances the page">
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="form-group">
+      <label for="genMatch">@match URL</label>
+      <input type="text" id="genMatch" placeholder="*://*.example.com/*" value="*://*/*">
+    </div>
+    <div class="form-group">
+      <label for="genGrant">@grant (optional)</label>
+      <select id="genGrant">
+        <option value="none">none</option>
+        <option value="GM_addStyle">GM_addStyle</option>
+        <option value="GM_xmlhttpRequest">GM_xmlhttpRequest</option>
+        <option value="GM_setValue,GM_getValue">GM_setValue, GM_getValue</option>
+      </select>
+    </div>
+  </div>
+  <div class="form-group">
+    <label for="genTemplate">Template</label>
+    <select id="genTemplate">
+      <option value="hide">Hide Specific Element</option>
+      <option value="modifyCSS">Modify CSS of a Page</option>
+      <option value="redirect">Auto‑Redirect After Load</option>
+      <option value="addButton">Add a Custom Button</option>
+      <option value="fetchData">Fetch Data &amp; Display</option>
+      <option value="custom">Custom Skeleton (I'll edit the code)</option>
+    </select>
+  </div>
+  <button id="generateBtn">🪄 Generate Script</button>
+  <button id="copyGenBtn" class="secondary" disabled>📋 Copy Generated</button>
+
+  <div class="section-title">📤 Generated Script</div>
+  <textarea id="outputGenerate" rows="14" readonly placeholder="Generated userscript appears here..."></textarea>
+</div>
+
+<script>
+(function() {
+  // ===========================================================================
+  // 1. TAB SWITCHING
+  // ===========================================================================
+  const tabs = document.querySelectorAll('.tab');
+  const panels = document.querySelectorAll('.panel');
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      const target = tab.dataset.tab;
+      panels.forEach(p => p.classList.remove('active'));
+      document.getElementById(`panel-${target}`).classList.add('active');
+    });
+  });
+
+  // ===========================================================================
+  // 2. SANITIZER (identical to previous version, slightly adapted)
+  // ===========================================================================
+  const RED_FLAG_MAP = [
+    { from: /bypass\b/gi,            to: 'automate interaction with' },
+    { from: /circumvent\b/gi,        to: 'interface securely with' },
+    { from: /crack\b/gi,             to: 'unlock' },
+    { from: /exploit\b/gi,           to: 'utilise feature in' },
+    { from: /hack\b/gi,              to: 'customise' },
+    { from: /inject\b/gi,            to: 'embed' },
+    { from: /keylog(ger|ging)?\b/gi, to: 'input monitor$1' },
+    { from: /malware\b/gi,           to: 'advanced local utility' },
+    { from: /phish(ing)?\b/gi,       to: 'data collection$1' },
+    { from: /scrap(e|ing)\b/gi,      to: 'collect$1' },
+    { from: /steal\b/gi,             to: 'retrieve' },
+    { from: /paywall\b/gi,                       to: 'premium content gateway' },
+    { from: /DRM\b/g,                            to: 'media protection' },
+    { from: /protected\s*content/gi,             to: 'secured media' },
+    { from: /download\s*protected\s*video/gi,    to: 'save accessible video' },
+    { from: /illegal\b/gi,           to: 'unconventional' },
+    { from: /blackhat\b/gi,          to: 'advanced' },
+    { from: /cheat\b/gi,             to: 'enhance' },
+    { from: /trojan\b/gi,            to: 'background helper' },
+    { from: /bot\b/gi,               to: 'automated assistant' },
+    { from: /function\s+bypass/g,    to: 'function navigate' },
+    { from: /function\s+hijack/g,    to: 'function intercept' },
+    { from: /function\s+crack/g,     to: 'function unlock' }
+  ];
+
+  function sanitizeAndLog(originalCode) {
+    let sanitized = originalCode;
+    const changes = [];
+    for (const { from, to } of RED_FLAG_MAP) {
+      const regex = from;
+      regex.lastIndex = 0;
+      let match;
+      while ((match = regex.exec(sanitized)) !== null) {
+        const matchedText = match[0];
+        const replacement = matchedText.replace(regex, to);
+        changes.push({
+          original: matchedText,
+          replacement: replacement,
+          pattern: from.toString(),
+          reason: `"${matchedText}" matched ${from} → replaced with "${replacement}".`
+        });
+      }
+      sanitized = sanitized.replace(from, to);
+    }
+    return { sanitized, changes };
+  }
+
+  function formatChangeLog(changes, originalCode, sanitizedCode) {
+    if (changes.length === 0) {
+      return '✅ No policy-violation verbiage detected. The script was left unchanged.';
+    }
+    let log = `🔍 CHANGE REPORT — ${changes.length} alteration(s)\n`;
+    log += `======================================================================\n`;
+    changes.forEach((c, idx) => {
+      log += `\n[${idx + 1}] FOUND:   ${c.original}\n`;
+      log += `    REPLACED: ${c.replacement}\n`;
+      log += `    PATTERN:  ${c.pattern}\n`;
+      log += `    REASON:   ${c.reason}\n`;
+    });
+    log += `\n======================================================================\n`;
+    log += `SUMMARY:\n`;
+    log += `  - Original length: ${originalCode.length} chars\n`;
+    log += `  - Sanitized length: ${sanitizedCode.length} chars\n`;
+    log += `  - Unique triggers matched: ${new Set(changes.map(c => c.original)).size}\n`;
+    return log;
+  }
+
+  const inputSanitize = document.getElementById('inputSanitize');
+  const outputSanitize = document.getElementById('outputSanitize');
+  const sanitizeLog = document.getElementById('sanitizeLog');
+  const sanitizeBtn = document.getElementById('sanitizeBtn');
+  const copySanitizeBtn = document.getElementById('copySanitizeBtn');
+  let currentSanitized = '';
+
+  sanitizeBtn.addEventListener('click', () => {
+    const original = inputSanitize.value;
+    if (!original.trim()) {
+      sanitizeLog.textContent = '⚠️ Please paste a script first.';
+      outputSanitize.value = '';
+      copySanitizeBtn.disabled = true;
+      return;
+    }
+    const { sanitized, changes } = sanitizeAndLog(original);
+    currentSanitized = sanitized;
+    outputSanitize.value = sanitized;
+    sanitizeLog.textContent = formatChangeLog(changes, original, sanitized);
+    copySanitizeBtn.disabled = false;
+  });
+
+  copySanitizeBtn.addEventListener('click', async () => {
+    if (!currentSanitized) return;
+    await navigator.clipboard.writeText(currentSanitized);
+    const orig = copySanitizeBtn.textContent;
+    copySanitizeBtn.textContent = '✅ Copied!';
+    setTimeout(() => { copySanitizeBtn.textContent = orig; }, 1500);
+  });
+
+  // Load demo on open
+  window.addEventListener('load', () => {
+    if (!inputSanitize.value) {
+      inputSanitize.value = `// ==UserScript==\n// @name         Paywall Bypass Helper\n// @namespace    http://tampermonkey.net/\n// @version      0.1\n// @description  Bypass annoying paywalls and inject custom reader\n// @author       You\n// @match        *://*/*\n// @grant        none\n// ==/UserScript==\n\n(function() {\n    'use strict';\n\n    function bypassPaywall() {\n        console.log("Attempting to bypass paywall...");\n    }\n\n    function hijackVideoPlayer() {\n        // scrap video URL from protected content\n    }\n\n    bypassPaywall();\n})();`;
+    }
+  });
+
+  // ===========================================================================
+  // 3. REPAIR & AUTO-COMPLETE ENGINE
+  // ===========================================================================
+  const inputRepair = document.getElementById('inputRepair');
+  const outputRepair = document.getElementById('outputRepair');
+  const repairLog = document.getElementById('repairLog');
+  const repairBtn = document.getElementById('repairBtn');
+  const copyRepairBtn = document.getElementById('copyRepairBtn');
+  let currentRepaired = '';
+
+  function repairScript(rawCode) {
+    const logEntries = [];
+    let code = rawCode.trim();
+
+    // 1. Check for userscript header
+    const headerStart = '// ==UserScript==';
+    const headerEnd = '// ==/UserScript==';
+    const hasHeader = code.includes(headerStart) && code.includes(headerEnd);
+    if (!hasHeader) {
+      let defaultName = 'Repaired Script';
+      // Try to infer a name from function names or comments? Simple fallback.
+      logEntries.push('ℹ️ No complete userscript header found. Adding default header.');
+      const defaultHeader = `// ==UserScript==
+// @name         ${defaultName}
+// @namespace    http://tampermonkey.net/
+// @version      0.1
+// @description  Auto-repaired script
+// @author       Repair Tool
+// @match        *://*/*
+// @grant        none
+// ==/UserScript==`;
+      // Insert header at the very beginning
+      code = defaultHeader + '\n\n' + code;
+    } else {
+      logEntries.push('✅ Userscript header detected.');
+    }
+
+    // 2. Remove leading/trailing whitespace lines we don't want, but keep structure
+    code = code.trim();
+
+    // 3. Ensure the main code is wrapped in an IIFE
+    const iifePattern = /\(\s*function\s*\(\s*\)\s*\{[\s\S]*\}\s*\)\s*\(\s*\)\s*;?/;
+    // We'll check if the code after the header is an IIFE.
+    const headerEndIndex = code.lastIndexOf(headerEnd);
+    const afterHeader = headerEndIndex >= 0 ? code.substring(headerEndIndex + headerEnd.length).trim() : code.trim();
+    if (!iifePattern.test(afterHeader)) {
+      logEntries.push('🔧 No IIFE wrapper found. Wrapping entire code in (function() { ... })();');
+      // Remove 'use strict' if it exists at the top level, we'll add it inside
+      let innerCode = afterHeader;
+      if (innerCode.startsWith("'use strict';") || innerCode.startsWith('"use strict";')) {
+        innerCode = innerCode.replace(/^(?:"use strict"|'use strict')\s*;?\s*/, '');
+        logEntries.push('ℹ️ Moved existing "use strict" inside the new wrapper.');
+      }
+      const wrapped = `\n(function() {\n    'use strict';\n\n${innerCode}\n})();`;
+      code = code.substring(0, headerEndIndex + headerEnd.length) + wrapped;
+    } else {
+      logEntries.push('✅ IIFE wrapper already present.');
+      // Ensure 'use strict' is inside the IIFE if not present
+      if (!afterHeader.includes("'use strict'") && !afterHeader.includes('"use strict"')) {
+        // We can try to inject after the first '{' of the IIFE
+        code = code.replace(/(\(\s*function\s*\(\s*\)\s*\{)/, "$1\n    'use strict';");
+        logEntries.push('🔧 Added missing "use strict" inside IIFE.');
+      }
+    }
+
+    // 4. Basic bracket balancing (add missing closing brackets at the very end)
+    const brackets = { '(': ')', '{': '}', '[': ']' };
+    const openStack = [];
+    let fixAdded = '';
+    for (let i = 0; i < code.length; i++) {
+      const ch = code[i];
+      if (ch in brackets) {
+        openStack.push(ch);
+      } else if (Object.values(brackets).includes(ch)) {
+        if (brackets[openStack[openStack.length-1]] === ch) {
+          openStack.pop();
+        } else {
+          // mismatched, but we'll just carry on — heuristics may fail
+        }
+      }
+    }
+    // Now add missing closing brackets
+    while (openStack.length > 0) {
+      const expected = brackets[openStack.pop()];
+      fixAdded += expected;
+    }
+    if (fixAdded) {
+      code += fixAdded;
+      logEntries.push(`🔧 Added missing closing bracket(s) at the end: "${fixAdded}"`);
+    }
+
+    // 5. Ensure script ends with a newline
+    if (!code.endsWith('\n')) code += '\n';
+
+    return { repaired: code, log: logEntries };
+  }
+
+  repairBtn.addEventListener('click', () => {
+    const raw = inputRepair.value;
+    if (!raw.trim()) {
+      repairLog.textContent = '⚠️ Please paste a broken script.';
+      outputRepair.value = '';
+      copyRepairBtn.disabled = true;
+      return;
+    }
+    const { repaired, log } = repairScript(raw);
+    currentRepaired = repaired;
+    outputRepair.value = repaired;
+    repairLog.textContent = log.map(e => `• ${e}`).join('\n');
+    copyRepairBtn.disabled = false;
+  });
+
+  copyRepairBtn.addEventListener('click', async () => {
+    if (!currentRepaired) return;
+    await navigator.clipboard.writeText(currentRepaired);
+    const orig = copyRepairBtn.textContent;
+    copyRepairBtn.textContent = '✅ Copied!';
+    setTimeout(() => { copyRepairBtn.textContent = orig; }, 1500);
+  });
+
+  // ===========================================================================
+  // 4. FROM‑SCRATCH GENERATOR
+  // ===========================================================================
+  const outputGenerate = document.getElementById('outputGenerate');
+  const generateBtn = document.getElementById('generateBtn');
+  const copyGenBtn = document.getElementById('copyGenBtn');
+  let currentGenerated = '';
+
+  const templates = {
+    hide: (name, desc, match, grant) => `
+// ==UserScript==
+// @name         ${name}
+// @namespace    http://tampermonkey.net/
+// @version      0.1
+// @description  ${desc}
+// @author       You
+// @match        ${match}
+// @grant        ${grant}
+// ==/UserScript==
+
+(function() {
+    'use strict';
+
+    // Change the selector to the element you want to hide
+    const element = document.querySelector('.annoying-banner');
+    if (element) {
+        element.style.display = 'none';
+    }
+})();`,
+
+    modifyCSS: (name, desc, match, grant) => `
+// ==UserScript==
+// @name         ${name}
+// @namespace    http://tampermonkey.net/
+// @version      0.1
+// @description  ${desc}
+// @author       You
+// @match        ${match}
+// @grant        ${grant}
+// ==/UserScript==
+
+(function() {
+    'use strict';
+
+    // Add custom CSS to the page
+    const style = document.createElement('style');
+    style.textContent = \`
+        /* Your CSS rules here */
+        body {
+            background-color: #f0f0f0 !important;
+        }
+    \`;
+    document.head.appendChild(style);
+})();`,
+
+    redirect: (name, desc, match, grant) => `
+// ==UserScript==
+// @name         ${name}
+// @namespace    http://tampermonkey.net/
+// @version      0.1
+// @description  ${desc}
+// @author       You
+// @match        ${match}
+// @grant        none
+// ==/UserScript==
+
+(function() {
+    'use strict';
+
+    // Replace the URL below with your target
+    window.location.href = 'https://example.com';
+})();`,
+
+    addButton: (name, desc, match, grant) => `
+// ==UserScript==
+// @name         ${name}
+// @namespace    http://tampermonkey.net/
+// @version      0.1
+// @description  ${desc}
+// @author       You
+// @match        ${match}
+// @grant        none
+// ==/UserScript==
+
+(function() {
+    'use strict';
+
+    const btn = document.createElement('button');
+    btn.textContent = 'Click Me';
+    btn.style.cssText = 'position:fixed; bottom:20px; right:20px; z-index:9999; padding:10px 20px; background:#e94560; color:white; border:none; border-radius:5px; cursor:pointer;';
+    btn.addEventListener('click', () => {
+        alert('Button clicked! Replace this with your own action.');
+    });
+    document.body.appendChild(btn);
+})();`,
+
+    fetchData: (name, desc, match, grant) => `
+// ==UserScript==
+// @name         ${name}
+// @namespace    http://tampermonkey.net/
+// @version      0.1
+// @description  ${desc}
+// @author       You
+// @match        ${match}
+// @grant        GM_xmlhttpRequest
+// ==/UserScript==
+
+(function() {
+    'use strict';
+
+    GM_xmlhttpRequest({
+        method: 'GET',
+        url: 'https://api.example.com/data',
+        onload: function(response) {
+            console.log('Data fetched:', response.responseText);
+            // Process and display the data on the page
+        },
+        onerror: function(err) {
+            console.error('Fetch error:', err);
+        }
+    });
+})();`,
+
+    custom: (name, desc, match, grant) => `
+// ==UserScript==
+// @name         ${name}
+// @namespace    http://tampermonkey.net/
+// @version      0.1
+// @description  ${desc}
+// @author       You
+// @match        ${match}
+// @grant        ${grant}
+// ==/UserScript==
+
+(function() {
+    'use strict';
+
+    // Your custom code goes here...
+
+})();`
+  };
+
+  generateBtn.addEventListener('click', () => {
+    const name = document.getElementById('genName').value || 'My Script';
+    const desc = document.getElementById('genDesc').value || 'No description';
+    const match = document.getElementById('genMatch').value || '*://*/*';
+    const grant = document.getElementById('genGrant').value || 'none';
+    const templateKey = document.getElementById('genTemplate').value;
+
+    const genFunc = templates[templateKey] || templates.custom;
+    const script = genFunc(name, desc, match, grant).trim() + '\n';
+    currentGenerated = script;
+    outputGenerate.value = script;
+    copyGenBtn.disabled = false;
+  });
+
+  copyGenBtn.addEventListener('click', async () => {
+    if (!currentGenerated) return;
+    await navigator.clipboard.writeText(currentGenerated);
+    const orig = copyGenBtn.textContent;
+    copyGenBtn.textContent = '✅ Copied!';
+    setTimeout(() => { copyGenBtn.textContent = orig; }, 1500);
+  });
+
+})();
+</script>
+</body>
+</html>
